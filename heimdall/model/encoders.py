@@ -15,6 +15,7 @@ from typing import Any
 from heimdall.data import DATASET_PADDING, DATASET_REGION, DATASET_SHAPES, DATASET_VARIABLES
 from heimdall.data.tools import coarsened_shape
 from heimdall.data.weights import get_weights_mesh
+from heimdall.model.tiles import tiled
 
 
 def get_domain(modality: str) -> dict[str, list[int] | int]:
@@ -39,6 +40,9 @@ class Encoder(nn.Module):
         lat_channels : Number of latent channels C_z.
         coarsening   : Number of points averaged along the latitude and along the longitude (1 keeps the grid).
         domain       : Domain the encoder was trained on (from its saved configuration), None for a new encoder.
+        tiles        : Number of tiles along the longitude for the first levels, 1 for the whole grid at once.
+        tiles_levels : Number of first levels evaluated tile by tile.
+        tiles_halo   : Number of columns of the fields read on each side of a tile, the reach of these levels.
         config       : Keyword arguments of the ConvEncoder (hid_channels, stride, ...).
     """
 
@@ -48,6 +52,9 @@ class Encoder(nn.Module):
         lat_channels: int,
         coarsening: int = 1,
         domain: dict[str, Any] | None = None,
+        tiles: int = 1,
+        tiles_levels: int = 1,
+        tiles_halo: int = 0,
         **config: Any,
     ) -> None:
         super().__init__()
@@ -62,6 +69,7 @@ class Encoder(nn.Module):
         self.lat_channels = lat_channels
         self.coarsening = coarsening
         self.domain = get_domain(modality)
+        self.tiles, self.tiles_levels, self.tiles_halo = tiles, tiles_levels, tiles_halo
 
         # The sin/cos mesh is rebuilt at loading (not saved)
         static = get_weights_mesh(modality, coarsening)
@@ -98,4 +106,19 @@ class Encoder(nn.Module):
             z : Latent grids (B, C_z, [Z',] Y', X').
         """
 
-        return self.encoder(torch.cat([x, self.static.expand(len(x), *self.static.shape)], dim=1))
+        # The mesh takes the type of the fields, half the memory when they come in bfloat16 (full resolution)
+        static = self.static.to(x.dtype).expand(len(x), *self.static.shape)
+
+        x = torch.cat([x, static], dim=1)
+        if self.tiles == 1:
+            return self.encoder(x)
+
+        # The first levels hold most of the activations: they are evaluated tile by tile along the longitude, each
+        # level being its blocks, then a normalization and a downsampling towards the next one
+        encoder, split = self.encoder, 3 * self.tiles_levels - 2
+        first = lambda v: encoder.descent[:split](encoder.in_proj(encoder.patch(encoder.mix(v))))
+        modules = (encoder.mix, encoder.in_proj, encoder.descent[:split])
+        trained = [p for m in modules for p in m.parameters() if p.requires_grad]
+        x = encoder.descent[split:](tiled(first, x, trained, self.tiles, self.tiles_halo))
+
+        return encoder.out_proj(encoder.out_norm(x))

@@ -1,0 +1,32 @@
+WandB:
+    "entity"  : ["sail-nyu"]
+    "project" : ["heimdall-training-autoencoders"]
+    "mode"    : ["online"]
+
+State:
+    "saving"           : [true]
+    "resume_optimizer" : [false]
+    "checkpoint_name"  : [null]
+    "initial_weights"  : [null]
+    "freeze"           : [false]
+
+Training:
+    "loss"                : ["masked"]
+    "optimizer"           : ["soap"]
+    "sharding"            : [false]
+    "compile"             : [true]
+    "steps_update"        : [100000]
+    "steps_logging"       : [10]
+    "steps_validation"    : [500]
+    "steps_checkpoint"    : [250]
+    "samples_snapshot"    : [2]
+    "stopping_window"     : [16]
+    "stopping_threshold"  : [0.005]
+    "time_budget"         : [192]
+    "ema_decay"           : [0.999]
+    "schedule"            : ["cosine"]
+    "warmup_steps"        : [1000]
+    "learning_rate_start" : [0.00001]
+    "learning_rate_peak"  : [0.0001]
+    "learning_rate_end"   : [0.000001]
+    "weight_decay"        : [0.0]

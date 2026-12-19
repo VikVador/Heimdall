@@ -1,0 +1,23 @@
+Base : "../common.yml"
+
+State:
+    "checkpoint_name" : ["AE_glorys_lc128__DFCE/best-validation"]
+
+Training:
+    "loss"                : ["dynamic"]
+    "dynamic_window"      : [256]
+    "dynamic_cap"         : [20.0]
+    "batch_size_per_step" : [32]
+    "batch_size_per_gpu"  : [4]
+    "samples_validation"  : [64]
+    "num_workers"         : [4]
+    "prefetch_factor"     : [1]
+    "warmup_steps"        : [500]
+    "learning_rate_start" : [0.000001]
+    "learning_rate_peak"  : [0.00002]
+    "learning_rate_end"   : [0.000001]
+
+Model:
+    "modality"      : ["glorys"]
+    "coarsening"    : [4]
+    "checkpointing" : [true]
