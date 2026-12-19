@@ -1,5 +1,6 @@
 r"""Tests for heimdall.model.tiles and the tiled levels of the encoders and decoders."""
 
+import pytest
 import torch
 
 from heimdall.model.decoders import Decoder
@@ -64,6 +65,7 @@ def test_decoder_tiles() -> None:
         assert torch.allclose(a, b, rtol=1e-3, atol=1e-7)
 
 
+@pytest.mark.integration
 def test_encoder_tiles() -> None:
     r"""Determines if an encoder gives the same latents with its first levels in tiles."""
 
