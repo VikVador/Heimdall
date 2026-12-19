@@ -1,0 +1,11 @@
+Base : "common.yml"
+
+# The folders of the latents are the run and checkpoint of their autoencoder (PATH_LATENTS), to fill once encoded
+Model:
+    "name"    : ["l4"]
+    "latents" :
+        "glorys"         : ["AE_glorys_lc128__DFCE/best-validation"]
+        "fake_l4_thetao" : ["AE_fake_l4_thetao_c1_lc128__XXXX/best-validation"]
+        "fake_l4_so"     : ["AE_fake_l4_so_c1_lc128__XXXX/best-validation"]
+        "fake_l4_uo"     : ["AE_fake_l4_uo_c1_lc128__XXXX/best-validation"]
+        "fake_l4_vo"     : ["AE_fake_l4_vo_c1_lc128__XXXX/best-validation"]
