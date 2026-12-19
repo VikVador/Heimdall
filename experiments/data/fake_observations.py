@@ -44,6 +44,9 @@ def create_store(path: Path, glorys: xr.Dataset) -> None:
     encoding  = {v: {"dtype": "int16", "chunks": chunks, **{k: glorys[v].attrs[k] for k in keys}} for v in FAKE_VARIABLES}
     variables["generated"] = ("time", np.zeros(shape[0], dtype=bool))
 
+    # One chunk per day for the flags too, the tasks writing their days at the same time
+    encoding["generated"] = {"chunks": (1,)}
+
     # Written aside then renamed, several jobs starting at the same time
     temporary = path.with_name(f"{path.name}.{np.random.randint(1 << 30)}")
     xr.Dataset(variables, coords={c: glorys[c] for c in ("time", "latitude", "longitude")}).to_zarr(temporary, mode="w", compute=False, encoding=encoding)

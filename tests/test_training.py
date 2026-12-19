@@ -1,6 +1,7 @@
 r"""Tests for the run names and the training configurations of heimdall.tools."""
 
 import importlib.util
+import pytest
 import torch
 import types
 
@@ -110,6 +111,7 @@ def test_hide_edge() -> None:
     assert hide({}, [0.5, 0.25, 0.25], generator) == {}
 
 
+@pytest.mark.integration
 def test_load_matching_typical(tmp_path: Path) -> None:
     r"""Determines if a deeper autoencoder takes the weights of a shallower one, level by level from the surface."""
 
