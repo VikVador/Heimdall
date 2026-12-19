@@ -21,6 +21,7 @@ from heimdall.data import (
     DATASET_REGION,
     DATASET_SHAPES,
     DATASET_VARIABLES,
+    OBSERVATIONS,
 )
 from heimdall.data.tools import coarsened_shape, crop, load_json, load_npy, open_zarr
 
@@ -62,6 +63,10 @@ def _mask_dataarray(modality: str) -> xr.DataArray:
     """
 
     mask = open_zarr(PATH_MASKS[modality]).mask
+
+    # A fake observation lies at the surface of GLORYS
+    if "depth" in mask.dims and "z" not in DATASET_REGION[modality]:
+        mask = mask.isel(depth=0, drop=True)
 
     return crop(mask, DATASET_REGION[modality], DATASET_PADDING[modality]).load()
 
@@ -139,7 +144,7 @@ def get_weights_mask(
     sea = mask.values > 0
 
     # The satellites also observe lakes (e.g. Titicaca), which are not part of the ocean of GLORYS
-    if modality != "glorys":
+    if modality in OBSERVATIONS:
         sea &= _ocean(mask)
 
     # Columns whose values are out of their physical bounds on many days are artefacts (straits, estuaries)

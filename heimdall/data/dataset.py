@@ -27,6 +27,7 @@ from heimdall.data import (
     DATASET_PADDING,
     DATASET_REGION,
     DATASET_VARIABLES,
+    FAKE_OBSERVATIONS,
     MODALITIES,
     VARIABLES_BOUNDS,
     VARIABLES_LOG10,
@@ -81,7 +82,12 @@ class HeimdallDataset(Dataset):
 
         # Days of the store within the date range (the salinity starting on 2010-01-12), without the excluded ones
         excluded = set(excluded_days)
-        dates = open_zarr(PATH_DATASETS[modality]).time.dt.strftime("%Y-%m-%d").values
+        store = open_zarr(PATH_DATASETS[modality])
+        dates = store.time.dt.strftime("%Y-%m-%d").values
+
+        # The days of the fake observations not generated yet are left out
+        if "generated" in store:
+            dates = dates[store.generated.values.astype(bool)]
         self.dates = [
             date for date in dates if date_start <= date <= date_end and date not in excluded
         ]
@@ -160,7 +166,8 @@ class HeimdallDataset(Dataset):
         x = torch.stack([torch.from_numpy(decode(day[var])) for var in self.variables])
 
         # Values outside the physical bounds of their variable are errors of the data, treated as missing
-        for c, var in enumerate(self.variables):
+        # (a fake observation keeps its values, its noise sending some of them past the bounds)
+        for c, var in enumerate(() if self.modality in FAKE_OBSERVATIONS else self.variables):
             low, high = VARIABLES_BOUNDS[var]
             x[c] = torch.where((x[c] >= low) & (x[c] <= high), x[c], torch.nan)
             if var in VARIABLES_LOG10:
