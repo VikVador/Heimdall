@@ -27,11 +27,13 @@ from heimdall.data import (
     DATASET_PADDING,
     DATASET_REGION,
     DATASET_VARIABLES,
+    FAKE_NOISE,
     FAKE_OBSERVATIONS,
     MODALITIES,
     VARIABLES_BOUNDS,
     VARIABLES_LOG10,
 )
+from heimdall.data.observations import add_noise
 from heimdall.data.tools import assert_date_format, coarsen, crop, decode, load_json, open_zarr
 from heimdall.data.weights import get_weights_mask, get_weights_mesh, get_weights_stats
 
@@ -48,6 +50,7 @@ class HeimdallDataset(Dataset):
         fill_with_nans : If True, the points without value (land, gaps of the observations) are NaN instead of 0.
         coarsening     : Number of points averaged along the latitude and along the longitude (1 keeps the grid).
         excluded_days  : Days left out of the dataset (format: 'YYYY-MM-DD'), e.g. days without observation.
+        fresh_noise    : If True, a fake observation takes a new noise at each read instead of its stored one.
     """
 
     def __init__(
@@ -60,6 +63,7 @@ class HeimdallDataset(Dataset):
         fill_with_nans: bool = False,
         coarsening: int = 1,
         excluded_days: Sequence[str] = (),
+        fresh_noise: bool = False,
     ) -> None:
         super().__init__()
 
@@ -68,12 +72,15 @@ class HeimdallDataset(Dataset):
         assert_date_format(date_end)
         valid = modality in MODALITIES
         assert valid, f"ERROR - modality must be one of {MODALITIES}, got {modality}."
+        valid = not fresh_noise or modality in FAKE_OBSERVATIONS
+        assert valid, f"ERROR - Only a fake observation takes a fresh noise, got {modality}."
 
         self.modality = modality
         self.window = window
         self.standardized = standardized
         self.fill_with_nans = fill_with_nans
         self.coarsening = coarsening
+        self.fresh_noise = fresh_noise
         self.variables = DATASET_VARIABLES[modality]
         self.mean, self.std = get_weights_stats(modality) if standardized else (None, None)
 
@@ -92,8 +99,9 @@ class HeimdallDataset(Dataset):
             date for date in dates if date_start <= date <= date_end and date not in excluded
         ]
 
-        # Each worker opens the store at its first sample
+        # Each worker opens the store at its first sample (and the surface of GLORYS, for a fresh noise)
         self.ds = None
+        self.surface = None
 
         # Security
         if len(self) <= 0:
@@ -108,7 +116,10 @@ class HeimdallDataset(Dataset):
 
     def __getstate__(self) -> dict:
         r"""Return the state of the dataset sent to a worker, without the opened store nor the mesh."""
-        return {key: value for key, value in self.__dict__.items() if key != "mesh"} | {"ds": None}
+        return {key: value for key, value in self.__dict__.items() if key != "mesh"} | {
+            "ds": None,
+            "surface": None,
+        }
 
     def __len__(self) -> int:
         r"""Return the number of windows of consecutive days in the date range."""
@@ -165,6 +176,10 @@ class HeimdallDataset(Dataset):
         day = self.ds.sel(time=date)
         x = torch.stack([torch.from_numpy(decode(day[var])) for var in self.variables])
 
+        # A new noise at each read keeps a model from learning the stored one by heart, the gaps being kept
+        if self.fresh_noise:
+            x = torch.where(x.isfinite(), self.noisy_surface(date), torch.nan)
+
         # Values outside the physical bounds of their variable are errors of the data, treated as missing
         # (a fake observation keeps its values, its noise sending some of them past the bounds)
         for c, var in enumerate(() if self.modality in FAKE_OBSERVATIONS else self.variables):
@@ -186,6 +201,29 @@ class HeimdallDataset(Dataset):
 
         return x, mask
 
+    def noisy_surface(self, date: str) -> Tensor:
+        r"""Draw a new fake observation of the surface of GLORYS on a single day, without gaps.
+
+        Arguments:
+            date : Date string 'YYYY-MM-DD'.
+
+        Returns:
+            x : Surface of GLORYS plus a new noise (1, Y, X), NaN where there is no value.
+        """
+
+        style, variable = FAKE_OBSERVATIONS[self.modality]
+        if self.surface is None:
+            glorys = open_zarr(PATH_DATASETS["glorys"])[variable].isel(depth=0)
+            self.surface = crop(
+                glorys, DATASET_REGION[self.modality], DATASET_PADDING[self.modality]
+            )
+
+        x = decode(self.surface.sel(time=date))
+        low, high = VARIABLES_BOUNDS[variable]
+        x = np.where((x >= low) & (x <= high), x, np.nan)
+
+        return torch.from_numpy(add_noise(x, *FAKE_NOISE[style][variable], seed=None))[None]
+
 
 def get_excluded_days(modality: str) -> list[str]:
     r"""Load the days left out of a dataset, a dataset without list having no excluded day (e.g. GLORYS).
@@ -206,6 +244,7 @@ def get_datasets(
     standardized: bool = True,
     fill_with_nans: bool = False,
     coarsening: int = 1,
+    fresh_noise: bool = False,
 ) -> tuple[HeimdallDataset, HeimdallDataset, HeimdallDataset]:
     r"""Create train, validation and test datasets of a modality using predefined date splits.
 
@@ -215,6 +254,7 @@ def get_datasets(
         standardized   : If True, standardize each variable using its statistics.
         fill_with_nans : If True, the points without value are NaN instead of 0.
         coarsening     : Number of points averaged along the latitude and along the longitude.
+        fresh_noise    : If True, the training days of a fake observation take a new noise at each read.
 
     Returns:
         train : Training dataset
@@ -232,7 +272,7 @@ def get_datasets(
     }
 
     return (
-        HeimdallDataset(*DATASET_DATES_TRAINING, **kwargs),
+        HeimdallDataset(*DATASET_DATES_TRAINING, **kwargs, fresh_noise=fresh_noise),
         HeimdallDataset(*DATASET_DATES_VALIDATION, **kwargs),
         HeimdallDataset(*DATASET_DATES_TEST, **kwargs),
     )

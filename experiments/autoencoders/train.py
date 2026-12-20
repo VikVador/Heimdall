@@ -145,7 +145,8 @@ def main(config: dict, run_id: str | None) -> None:
     config_state    = config["State"]
     modality        = config_model["modality"]
     variables       = DATASET_VARIABLES[modality]
-    dataset, dataset_validation, _ = get_datasets(modality, coarsening=config_model["coarsening"])
+    fresh_noise     = config["Training"].get("fresh_noise", False)
+    dataset, dataset_validation, _ = get_datasets(modality, coarsening=config_model["coarsening"], fresh_noise=fresh_noise)
 
     phases = [("", config["Training"])]
     if "Finetune" in config:

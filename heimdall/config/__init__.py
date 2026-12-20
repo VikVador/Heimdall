@@ -56,10 +56,15 @@ PATH_GLORYS_DAYS       = None if DATA_SOURCE == "osn" else PATH_PROJECT / "datas
 GLORYS_DAYS_COARSENING = 4
 
 GLORYS      = f"{PATH_OSN}/Glorys"
-TEMPERATURE = f"{PATH_OSN}/Satellites/Temperature"
-SALINITY    = f"{PATH_OSN}/Satellites/Salinity"
-WIND        = f"{PATH_OSN}/Satellites/Wind"
-CHLOROPHYLL = f"{PATH_OSN}/Satellites/Chlorophyll"
+# The satellites are read from OSN once their copy on Torch is removed
+PATH_SATELLITES = f"{PATH_OSN}/Satellites"
+if DATA_SOURCE == "torch" and not Path(PATH_SATELLITES).exists():
+    PATH_SATELLITES = f"{PATH_BUCKET}/Satellites"
+
+TEMPERATURE = f"{PATH_SATELLITES}/Temperature"
+SALINITY    = f"{PATH_SATELLITES}/Salinity"
+WIND        = f"{PATH_SATELLITES}/Wind"
+CHLOROPHYLL = f"{PATH_SATELLITES}/Chlorophyll"
 
 FOLDERS = {
     "glorys"   : GLORYS,
