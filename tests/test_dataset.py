@@ -149,3 +149,21 @@ def test_heimdall_dataset_glorys_days_on_torch(monkeypatch: pytest.MonkeyPatch) 
     assert torch.equal(x_copy, x_osn)
     assert not (mask_copy & ~mask_osn).any()
     assert (x_osn[mask_osn & ~mask_copy] == 0).all()
+
+
+@pytest.mark.integration
+def test_heimdall_dataset_fresh_noise() -> None:
+    r"""Determines if a fake observation with a fresh noise keeps the gaps of the stored one, with a new noise each read."""
+
+    kwargs = {"modality": "fake_l3_thetao", "standardized": False, "fill_with_nans": True}
+    stored = HeimdallDataset("2012-08-01", "2012-08-01", **kwargs)
+    fresh = HeimdallDataset("2012-08-01", "2012-08-01", **kwargs, fresh_noise=True)
+    x, mask = stored.preprocess("2012-08-01")
+    x_1, mask_1 = fresh.preprocess("2012-08-01")
+    x_2, _ = fresh.preprocess("2012-08-01")
+
+    # Two independent noises of std 0.51 °C around the same surface differ by a std of 0.51 * sqrt(2)
+    assert torch.equal(mask, mask_1)
+    assert not torch.equal(x_1[mask_1], x_2[mask_1])
+    assert 0.65 < (x_1 - x)[mask].std() < 0.80
+    assert 0.65 < (x_1 - x_2)[mask].std() < 0.80

@@ -13,14 +13,15 @@ import xarray as xr
 from heimdall.data.tools import decode
 
 
-def add_noise(x: np.ndarray, mean: float, std: float, seed: list[int]) -> np.ndarray:
+def add_noise(x: np.ndarray, mean: float, std: float, seed: list[int] | None) -> np.ndarray:
     r"""Add a Gaussian error to a field, independent from one point to the next.
 
     Arguments:
         x    : True field (Y, X), NaN where there is no value.
         mean : Mean of the error, observation minus truth.
         std  : Standard deviation of the error.
-        seed : Integers identifying the field (day, variable, style), the same field always getting the same error.
+        seed : Integers identifying the field (day, variable, style), the same field always getting the same error,
+               or None for a new error at each call.
 
     Returns:
         x : Field with its error (Y, X), in float32.
