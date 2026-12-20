@@ -175,3 +175,12 @@ def test_averaged_weights_typical() -> None:
 
     with averaged_weights(parameters, None):
         assert parameters[0].eq(1).all()
+
+
+def test_has_converged_rising() -> None:
+    r"""Determines if it stops a validation loss rising over the whole window, even by more than the threshold."""
+
+    rising = [0.5, 0.4, 0.6, 0.7, 0.8]
+
+    assert has_converged(rising, window=3, threshold=0.005)
+    assert not has_converged([0.5, 0.6, 0.4, 0.7, 0.8], window=3, threshold=0.005)

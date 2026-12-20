@@ -38,7 +38,7 @@ from heimdall.tools import generate_run_name, get_wandb_hyperparameters
 
 
 def has_converged(history: Sequence[float], window: int, threshold: float) -> bool:
-    r"""Determine if a validation loss stopped moving: its last values all lie within a fraction of their mean.
+    r"""Determine if a validation loss stopped improving: no new minimum, or last values within a fraction of their mean.
 
     Arguments:
         history   : Validation losses, from the oldest to the newest.
@@ -57,6 +57,10 @@ def has_converged(history: Sequence[float], window: int, threshold: float) -> bo
         return False
 
     last = np.asarray(history[-window:])
+
+    # A loss without a new minimum over the window got worse, e.g. by overfitting, the best weights being kept
+    if min(history) < last.min():
+        return True
 
     return bool((last.max() - last.min()) / abs(last.mean()) < threshold)
 
