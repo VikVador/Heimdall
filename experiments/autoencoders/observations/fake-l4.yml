@@ -6,6 +6,7 @@ Training:
     "samples_validation"  : [256]
     "num_workers"         : [8]
     "prefetch_factor"     : [2]
+    "fresh_noise"         : [true]
 
 Model:
     "modality"      : ["fake_l4_thetao", "fake_l4_so", "fake_l4_uo", "fake_l4_vo"]
