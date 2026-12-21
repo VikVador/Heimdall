@@ -1,0 +1,8 @@
+Base : "fake-l4.yml"
+
+# The currents relaunched with a new noise at each read, their stored noise being learned by heart
+Training:
+    "fresh_noise" : [true]
+
+Model:
+    "modality" : ["fake_l4_uo", "fake_l4_vo"]
