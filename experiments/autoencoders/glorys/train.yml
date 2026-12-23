@@ -1,0 +1,45 @@
+Base : "../common.yml"
+
+# The weights taken from the autoencoder of GLORYS x4 are frozen: only the new deep stages and a residual block on the
+# decoded fields (head_factor) are trained, together. The folder is to replace by the fine-tuned autoencoder (step 2a)
+# The 4 levels of full resolution taken from GLORYS x4 are evaluated in 10 tiles along the longitude, each reading 128
+# more columns on each side (their reach is 107): the same fields and gradients as on the whole grid, in less memory
+State:
+    "initial_weights" : ["AE_glorys_lc128__DFCE/best-validation"]
+    "freeze"          : [true]
+
+Training:
+    "sharding"            : [false]
+    "compile"             : [false]
+    "batch_size_per_step" : [16]
+    "batch_size_per_gpu"  : [1]
+    "samples_validation"  : [16]
+    "samples_snapshot"    : [1]
+    "num_workers"         : [2]
+    "prefetch_factor"     : [1]
+
+Finetune:
+    "loss"                : ["dynamic"]
+    "dynamic_window"      : [256]
+    "dynamic_cap"         : [20.0]
+    "warmup_steps"        : [500]
+    "learning_rate_start" : [0.000001]
+    "learning_rate_peak"  : [0.00002]
+
+Model:
+    "modality"      : ["glorys"]
+    "coarsening"    : [1]
+    "checkpointing" : [true]
+    "tiles"         : [10]
+    "tiles_levels"  : [4]
+    "tiles_halo"    : [128]
+    "dropout"       : [0.0]
+    "ffn_factor"    : [1]
+    "kernel_size"   : [[5, 3, 3]]
+    "patch_size"    : [[1, 1, 1]]
+    "periodic"      : [[-1]]
+    "lat_channels"  : [512]
+    "hid_channels"  : [[8, 16, 32, 64, 128, 256, 512, 1024]]
+    "hid_blocks"    : [[3, 3, 3, 3, 3, 3, 3, 3]]
+    "stride"        : [[[2, 2, 2], [2, 2, 2], [2, 2, 2], [2, 2, 2], [1, 2, 2], [1, 1, 1], [1, 1, 1]]]
+    "decoder"       : [{"hid_channels": [8, 16, 32, 64, 192, 384, 512, 1024], "hid_blocks": [3, 3, 3, 3, 4, 4, 3, 3], "head_factor": 2}]

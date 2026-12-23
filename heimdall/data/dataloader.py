@@ -6,7 +6,7 @@ __all__ = [
 
 from collections.abc import Iterator, Sequence
 from shaggy.dataloader import get_fixed_indices, infinite_dataloader
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader, Dataset, Subset
 from torch.utils.data.distributed import DistributedSampler
 from typing import Any
 
@@ -25,8 +25,9 @@ def get_dataloaders(
     is_distributed: bool = False,
     samples_validation: int | None = None,
     seed: int = 0,
+    datasets: Sequence[Dataset] | None = None,
     **kwargs: Any,
-) -> tuple[DataLoader | Iterator, DataLoader | Iterator, DataLoader | Iterator]:
+) -> tuple[DataLoader | Iterator, ...]:
     r"""Build and return train, validation, and test dataloaders.
 
     Arguments:
@@ -41,26 +42,32 @@ def get_dataloaders(
         is_distributed     : Whether to use DistributedSampler for each dataloader.
         samples_validation : Number of days of a fixed validation over all the GPUs (every day of the split if None).
         seed               : Seed of the distributed shuffling, changed when a training resumes to draw other days.
+        datasets           : Datasets of each split, the train and validation ones first (those of get_datasets if None).
         kwargs             : Forwarded to get_datasets().
 
     Returns:
         train_loader : Training dataloader, or an infinite iterator.
         val_loader   : Validation dataloader, or an infinite iterator.
-        test_loader  : Test dataloader, or an infinite iterator.
+        test_loader  : Test dataloader, or an infinite iterator (one dataloader per dataset given).
     """
 
+    datasets = list(get_datasets(**kwargs) if datasets is None else datasets)
+    splits = len(datasets)
+
     if infinite is None:
-        infinite = [False, False, False]
+        infinite = [False] * splits
     if batches is None:
-        batches = [None, None, None]
+        batches = [None] * splits
 
     # Security
-    assert len(infinite) == 3, f"ERROR - infinite must have 3 elements, got {len(infinite)}."
-    assert len(batches) == 3, f"ERROR - batches must have 3 elements, got {len(batches)}."
+    assert len(infinite) == splits, (
+        f"ERROR - infinite must have {splits} elements, got {len(infinite)}."
+    )
+    assert len(batches) == splits, (
+        f"ERROR - batches must have {splits} elements, got {len(batches)}."
+    )
     for inf, bst in zip(infinite, batches, strict=True):
         assert not (inf and bst is None), "ERROR - batches[i] must be set when infinite[i]=True."
-
-    datasets = list(get_datasets(**kwargs))
 
     # Comparing two encoders on the same pairs of days halves the noise of the comparison
     if samples_validation is not None:

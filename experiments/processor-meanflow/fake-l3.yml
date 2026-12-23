@@ -1,0 +1,15 @@
+Base : "common.yml"
+
+# The folders of the latents are the run and checkpoint of their autoencoder (PATH_LATENTS), to fill once encoded
+Model:
+    "name"    : ["l3"]
+    "latents" :
+        "glorys"         : ["AE_glorys_lc128__DFCE/best-validation"]
+        "fake_l3_thetao" : ["AE_fake_l3_thetao_c1_lc128__XXXX/best-validation"]
+        "fake_l3_so"     : ["AE_fake_l3_so_c1_lc128__XXXX/best-validation"]
+        "fake_l3_uo"     : ["AE_fake_l3_uo_c1_lc128__XXXX/best-validation"]
+        "fake_l3_vo"     : ["AE_fake_l3_vo_c1_lc128__XXXX/best-validation"]
+
+# The processor of the swaths starts from the one of the full fields
+State:
+    "checkpoint_name" : ["PRO_meanflow_l4_b5c1_d1024__XXXX/best-validation"]
