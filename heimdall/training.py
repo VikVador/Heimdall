@@ -435,7 +435,9 @@ def train(
         if optimizer_step % t["steps_validation"] == 0:
             model.eval()
             metrics = {}
-            with torch.no_grad(), averaged_weights(parameters, average):
+            # Compiled without gradients, the autoencoders give wrong outputs on H200: the validation runs uncompiled
+            eager = torch.compiler.set_stance("force_eager")
+            with torch.no_grad(), averaged_weights(parameters, average), eager:
                 for batch in dataloader_validation:
                     for key, value in validation(model, batch).items():
                         metrics[key] = metrics.get(key, 0.0) + float(value) / len(
